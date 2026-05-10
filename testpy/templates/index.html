@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Face Recognition System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap');
+
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --border: #1a2a3a;
+    --cyan: #00e5ff;
+    --cyan-dim: rgba(0,229,255,0.12);
+    --green: #00ff88;
+    --red: #ff4466;
+    --text: #c9d8e8;
+    --muted: #4a6070;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* Scan line animation */
+  body::after {
+    content: '';
+    position: fixed; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0.15;
+    animation: scan 6s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes scan { 0% { top: -2px; } 100% { top: 100vh; } }
+
+  .container {
+    text-align: center;
+    z-index: 1;
+    padding: 2rem;
+  }
+
+  .logo {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--cyan);
+    letter-spacing: 0.3em;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.2s;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.4s;
+  }
+
+  h1 span { color: var(--cyan); }
+
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    margin-bottom: 3.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.6s;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.8s;
+  }
+
+  .btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2rem 2.5rem;
+    width: 220px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    color: var(--text);
+    transition: all 0.25s ease;
+    overflow: hidden;
+  }
+
+  .btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .btn-recognize::before { background: radial-gradient(ellipse at center, rgba(0,229,255,0.08), transparent 70%); }
+  .btn-setup::before     { background: radial-gradient(ellipse at center, rgba(0,255,136,0.08), transparent 70%); }
+
+  .btn:hover { transform: translateY(-3px); }
+  .btn-recognize:hover { border-color: var(--cyan); box-shadow: 0 0 30px rgba(0,229,255,0.15); }
+  .btn-setup:hover     { border-color: var(--green); box-shadow: 0 0 30px rgba(0,255,136,0.15); }
+  .btn:hover::before   { opacity: 1; }
+
+  .btn-icon {
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+
+  .btn-recognize .btn-icon { filter: drop-shadow(0 0 8px var(--cyan)); }
+  .btn-setup .btn-icon     { filter: drop-shadow(0 0 8px var(--green)); }
+
+  .btn-label {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .btn-recognize .btn-label { color: var(--cyan); }
+  .btn-setup .btn-label     { color: var(--green); }
+
+  .btn-desc {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  .corner {
+    position: absolute;
+    width: 10px; height: 10px;
+  }
+  .corner-tl { top: 6px; left: 6px; border-top: 1px solid; border-left: 1px solid; }
+  .corner-tr { top: 6px; right: 6px; border-top: 1px solid; border-right: 1px solid; }
+  .corner-bl { bottom: 6px; left: 6px; border-bottom: 1px solid; border-left: 1px solid; }
+  .corner-br { bottom: 6px; right: 6px; border-bottom: 1px solid; border-right: 1px solid; }
+  .btn-recognize .corner { border-color: rgba(0,229,255,0.4); }
+  .btn-setup .corner     { border-color: rgba(0,255,136,0.4); }
+
+  .status-bar {
+    position: fixed; bottom: 1.5rem; left: 0; right: 0;
+    display: flex; justify-content: center; gap: 2rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 1.2s;
+  }
+
+  .status-bar span { display: flex; align-items: center; gap: 0.4rem; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2.5rem;
+    width: 340px;
+    position: relative;
+  }
+
+  .modal-title {
+    font-size: 1.1rem; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--green); margin-bottom: 1.5rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .input-group { position: relative; margin-bottom: 1rem; }
+  .input-group label {
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.2em;
+    color: var(--muted); margin-bottom: 0.4rem;
+  }
+  .input-group input {
+    width: 100%; padding: 0.7rem 1rem;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 2px; color: var(--text);
+    font-family: 'Share Tech Mono', monospace; font-size: 0.9rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  .input-group input:focus { border-color: var(--green); }
+
+  .btn-submit {
+    width: 100%; padding: 0.75rem;
+    background: transparent; border: 1px solid var(--green);
+    color: var(--green); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.95rem; font-weight: 700; letter-spacing: 0.15em;
+    text-transform: uppercase; cursor: pointer; border-radius: 2px;
+    transition: all 0.2s; margin-top: 0.5rem;
+  }
+  .btn-submit:hover { background: rgba(0,255,136,0.08); }
+
+  .error-msg {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem; color: var(--red);
+    margin-top: 0.5rem; min-height: 1rem;
+  }
+
+  .close-btn {
+    position: absolute; top: 1rem; right: 1rem;
+    background: none; border: none; color: var(--muted);
+    font-size: 1.2rem; cursor: pointer;
+    transition: color 0.2s;
+  }
+  .close-btn:hover { color: var(--text); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="logo">▸ FACE RECOGNITION SYSTEM v1.0</div>
+  <h1>NHẬN DIỆN<br><span>KHUÔN MẶT</span></h1>
+  <div class="subtitle">// RASPBERRY PI 5 — ACCESS CONTROL</div>
+
+  <div class="buttons">
+    <a href="/recognize" class="btn btn-recognize">
+      <div class="corner corner-tl"></div>
+      <div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div>
+      <div class="corner corner-br"></div>
+      <div class="btn-icon">◉</div>
+      <div class="btn-label">Nhận diện</div>
+      <div class="btn-desc">realtime · webcam</div>
+    </a>
+
+    <a href="#" class="btn btn-setup" onclick="openModal(); return false;">
+      <div class="corner corner-tl"></div>
+      <div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div>
+      <div class="corner corner-br"></div>
+      <div class="btn-icon">⊕</div>
+      <div class="btn-label">Thiết lập</div>
+      <div class="btn-desc">thêm · xoá · quản lý</div>
+    </a>
+  </div>
+</div>
+
+<div class="status-bar">
+  <span><span class="dot"></span> SYSTEM ONLINE</span>
+  <span>PORT 5000</span>
+  <span id="face-count">LOADING...</span>
+</div>
+
+<!-- Modal nhập password -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal()">✕</button>
+    <div class="modal-title">// Xác thực</div>
+    <div class="input-group">
+      <label>MẬT KHẨU QUẢN TRỊ</label>
+      <input type="password" id="pass-input" placeholder="Nhập mật khẩu..."
+             onkeydown="if(event.key==='Enter') submitPass()">
+    </div>
+    <div class="error-msg" id="pass-error"></div>
+    <button class="btn-submit" onclick="submitPass()">XÁC NHẬN →</button>
+  </div>
+</div>
+
+<script>
+  // Load số lượng khuôn mặt
+  fetch('/api/faces').then(r => r.json()).then(d => {
+    document.getElementById('face-count').textContent =
+      `${d.faces.length} PROFILES LOADED`;
+  });
+
+  function openModal() {
+    document.getElementById('modal').classList.add('show');
+    setTimeout(() => document.getElementById('pass-input').focus(), 100);
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('show');
+    document.getElementById('pass-input').value = '';
+    document.getElementById('pass-error').textContent = '';
+  }
+
+  function submitPass() {
+    const pass = document.getElementById('pass-input').value;
+    fetch('/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password: pass})
+    })
+    .then(r => r.json())
+    .then(d => {
+      if (d.ok) { window.location.href = '/setup'; }
+      else {
+        document.getElementById('pass-error').textContent = '✕ ' + d.msg;
+        document.getElementById('pass-input').value = '';
+        document.getElementById('pass-input').focus();
+      }
+    });
+  }
+
+  // Đóng modal khi click ra ngoài
+  document.getElementById('modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>

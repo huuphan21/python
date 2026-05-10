@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thiết lập — Face Recognition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap');
+  :root {
+    --bg:#080c10; --surface:#0d1117; --surface2:#111820;
+    --border:#1a2a3a; --cyan:#00e5ff; --green:#00ff88;
+    --red:#ff4466; --amber:#ffb300; --text:#c9d8e8; --muted:#4a6070;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;}
+  body::before{content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(0,229,255,0.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,255,0.025) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;}
+
+  /* Header */
+  .header{display:flex;align-items:center;gap:1rem;padding:1.25rem 2rem;
+    border-bottom:1px solid var(--border);position:sticky;top:0;
+    background:rgba(8,12,16,0.95);backdrop-filter:blur(8px);z-index:10;}
+  .back-btn{background:none;border:1px solid var(--border);color:var(--muted);
+    padding:0.4rem 0.8rem;border-radius:2px;cursor:pointer;font-family:'Share Tech Mono',monospace;
+    font-size:0.7rem;letter-spacing:0.1em;transition:all 0.2s;text-decoration:none;}
+  .back-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .header-title{font-size:1rem;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;}
+  .header-title span{color:var(--green);}
+  .badge{margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:0.65rem;
+    color:var(--green);border:1px solid rgba(0,255,136,0.3);
+    padding:0.25rem 0.6rem;border-radius:2px;letter-spacing:0.1em;}
+
+  /* Layout */
+  .main{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;padding:1.5rem 2rem;max-width:1100px;margin:0 auto;}
+  @media(max-width:768px){.main{grid-template-columns:1fr;}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+  .card-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:0.6rem;}
+  .card-title{font-size:0.85rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;}
+  .card-body{padding:1.25rem;}
+
+  /* Webcam */
+  .cam-wrap{position:relative;background:#000;border-radius:2px;overflow:hidden;aspect-ratio:4/3;}
+  #video{width:100%;height:100%;object-fit:cover;display:block;}
+  .cam-overlay{position:absolute;inset:0;pointer-events:none;}
+  .scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:55%;aspect-ratio:1;border:none;}
+  .scan-frame::before,.scan-frame::after,
+  .scan-frame span::before,.scan-frame span::after{
+    content:'';position:absolute;width:18px;height:18px;border-color:var(--cyan);border-style:solid;}
+  .scan-frame::before{top:0;left:0;border-width:2px 0 0 2px;}
+  .scan-frame::after{top:0;right:0;border-width:2px 2px 0 0;}
+  .scan-frame span::before{bottom:0;left:0;border-width:0 0 2px 2px;}
+  .scan-frame span::after{bottom:0;right:0;border-width:0 2px 2px 0;}
+
+  #cam-status{position:absolute;bottom:8px;left:0;right:0;text-align:center;
+    font-family:'Share Tech Mono',monospace;font-size:0.65rem;
+    color:var(--cyan);letter-spacing:0.1em;}
+
+  .cam-controls{display:flex;gap:0.75rem;margin-top:0.75rem;}
+
+  /* Input */
+  .field{margin-bottom:0.85rem;}
+  .field label{display:block;font-family:'Share Tech Mono',monospace;
+    font-size:0.65rem;letter-spacing:0.18em;color:var(--muted);margin-bottom:0.35rem;}
+  .field input{width:100%;padding:0.65rem 0.85rem;background:var(--bg);
+    border:1px solid var(--border);border-radius:2px;color:var(--text);
+    font-family:'Rajdhani',sans-serif;font-size:1rem;outline:none;transition:border-color 0.2s;}
+  .field input:focus{border-color:var(--green);}
+
+  /* Buttons */
+  .btn{padding:0.6rem 1.2rem;border-radius:2px;cursor:pointer;font-family:'Rajdhani',sans-serif;
+    font-size:0.85rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;
+    transition:all 0.2s;border:1px solid;}
+  .btn-green{background:transparent;border-color:var(--green);color:var(--green);}
+  .btn-green:hover{background:rgba(0,255,136,0.1);}
+  .btn-green:disabled{opacity:0.3;cursor:not-allowed;}
+  .btn-cyan{background:transparent;border-color:var(--cyan);color:var(--cyan);}
+  .btn-cyan:hover{background:rgba(0,229,255,0.08);}
+  .btn-red{background:transparent;border-color:rgba(255,68,102,0.5);color:var(--red);}
+  .btn-red:hover{background:rgba(255,68,102,0.08);}
+  .btn-full{width:100%;margin-top:0.5rem;}
+
+  /* Capture preview */
+  #preview-wrap{margin-top:0.75rem;display:none;}
+  #preview-wrap img{width:100%;border-radius:2px;border:1px solid var(--border);}
+  .preview-label{font-family:'Share Tech Mono',monospace;font-size:0.65rem;
+    color:var(--green);letter-spacing:0.1em;margin-top:0.4rem;text-align:center;}
+
+  /* Toast */
+  #toast{position:fixed;bottom:2rem;right:2rem;padding:0.75rem 1.25rem;
+    border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:0.75rem;
+    letter-spacing:0.1em;opacity:0;transform:translateY(10px);
+    transition:all 0.3s;z-index:999;pointer-events:none;}
+  #toast.show{opacity:1;transform:translateY(0);}
+  #toast.ok{background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.4);color:var(--green);}
+  #toast.err{background:rgba(255,68,102,0.12);border:1px solid rgba(255,68,102,0.4);color:var(--red);}
+
+  /* Face list */
+  .face-list{display:flex;flex-direction:column;gap:0.5rem;max-height:320px;overflow-y:auto;}
+  .face-item{display:flex;align-items:center;padding:0.65rem 0.85rem;
+    background:var(--surface2);border:1px solid var(--border);border-radius:2px;}
+  .face-avatar{width:32px;height:32px;border-radius:50%;background:var(--cyan-dim);
+    border:1px solid rgba(0,229,255,0.3);display:flex;align-items:center;
+    justify-content:center;font-size:0.9rem;margin-right:0.75rem;flex-shrink:0;}
+  .face-name{flex:1;font-weight:500;font-size:0.95rem;letter-spacing:0.05em;}
+  .face-del{background:none;border:none;color:var(--muted);cursor:pointer;
+    font-size:0.85rem;padding:0.2rem 0.4rem;transition:color 0.2s;}
+  .face-del:hover{color:var(--red);}
+  .empty-msg{text-align:center;padding:2rem;font-family:'Share Tech Mono',monospace;
+    font-size:0.7rem;color:var(--muted);letter-spacing:0.1em;}
+
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <a href="/" class="back-btn">← BACK</a>
+  <div class="header-title">// Thiết lập <span>khuôn mặt</span></div>
+  <div class="badge" id="total-badge">0 PROFILES</div>
+</div>
+
+<div class="main">
+
+  <!-- LEFT: Camera + Đăng ký -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title" style="color:var(--cyan)">◉ Đăng ký khuôn mặt mới</div>
+    </div>
+    <div class="card-body">
+
+      <div class="cam-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="cam-overlay">
+          <div class="scan-frame"><span></span></div>
+          <div id="cam-status">INITIALIZING...</div>
+        </div>
+      </div>
+
+      <div class="cam-controls">
+        <button class="btn btn-cyan" onclick="startCamera()" id="btn-start">▶ Bật camera</button>
+        <button class="btn btn-green" onclick="capturePhoto()" id="btn-capture" disabled>◎ Chụp ảnh</button>
+      </div>
+
+      <div id="preview-wrap">
+        <img id="preview-img" src="" alt="preview">
+        <div class="preview-label">✓ ẢNH ĐÃ CHỤP — SẴN SÀNG LƯU</div>
+      </div>
+
+      <div style="margin-top:1rem;">
+        <div class="field">
+          <label>TÊN NGƯỜI ĐĂNG KÝ</label>
+          <input type="text" id="person-name" placeholder="vd: Nguyen Van A"
+                 onkeydown="if(event.key==='Enter') saveFace()">
+        </div>
+        <button class="btn btn-green btn-full" onclick="saveFace()" id="btn-save" disabled>
+          ⊕ LƯU KHUÔN MẶT
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: Danh sách -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title" style="color:var(--green)">⊞ Danh sách đã đăng ký</div>
+      <button class="btn btn-cyan" style="margin-left:auto;padding:0.35rem 0.75rem;font-size:0.75rem;"
+              onclick="loadFaces()">↺ Làm mới</button>
+    </div>
+    <div class="card-body">
+      <div class="face-list" id="face-list">
+        <div class="empty-msg">LOADING...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+let stream = null;
+let capturedImage = null;
+
+// ── Camera ─────────────────────────────────
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {width:640, height:480}});
+    document.getElementById('video').srcObject = stream;
+    document.getElementById('cam-status').textContent = 'CAMERA ACTIVE';
+    document.getElementById('btn-capture').disabled = false;
+    document.getElementById('btn-start').textContent = '● ĐANG CHẠY';
+  } catch(e) {
+    document.getElementById('cam-status').textContent = 'CAMERA ERROR: ' + e.message;
+    toast('Không mở được camera!', 'err');
+  }
+}
+
+function capturePhoto() {
+  const video  = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  canvas.width  = video.videoWidth  || 640;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  capturedImage = canvas.toDataURL('image/jpeg', 0.92);
+
+  document.getElementById('preview-img').src = capturedImage;
+  document.getElementById('preview-wrap').style.display = 'block';
+  document.getElementById('btn-save').disabled = false;
+  document.getElementById('cam-status').textContent = 'PHOTO CAPTURED';
+  toast('Đã chụp ảnh!', 'ok');
+}
+
+// ── Save ───────────────────────────────────
+async function saveFace() {
+  const name = document.getElementById('person-name').value.trim();
+  if (!name)          { toast('Nhập tên trước!', 'err'); return; }
+  if (!capturedImage) { toast('Chụp ảnh trước!', 'err'); return; }
+
+  const btn = document.getElementById('btn-save');
+  btn.textContent = 'ĐANG LƯU...';
+  btn.disabled = true;
+
+  const res  = await fetch('/api/register', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({name, image: capturedImage})
+  });
+  const data = await res.json();
+
+  btn.textContent = '⊕ LƯU KHUÔN MẶT';
+
+  if (data.ok) {
+    toast(`✓ Đã lưu: ${data.name}`, 'ok');
+    document.getElementById('person-name').value = '';
+    document.getElementById('preview-wrap').style.display = 'none';
+    capturedImage = null;
+    btn.disabled = true;
+    loadFaces();
+  } else {
+    toast('✕ ' + data.msg, 'err');
+    btn.disabled = false;
+  }
+}
+
+// ── Face List ──────────────────────────────
+async function loadFaces() {
+  const res  = await fetch('/api/faces');
+  const data = await res.json();
+  const list = document.getElementById('face-list');
+
+  document.getElementById('total-badge').textContent = `${data.faces.length} PROFILES`;
+
+  if (data.faces.length === 0) {
+    list.innerHTML = '<div class="empty-msg">// CHƯA CÓ AI ĐƯỢC ĐĂNG KÝ</div>';
+    return;
+  }
+
+  list.innerHTML = data.faces.map(name => `
+    <div class="face-item">
+      <div class="face-avatar">◉</div>
+      <div class="face-name">${name}</div>
+      <button class="face-del" onclick="deleteFace('${name}')" title="Xóa">✕</button>
+    </div>
+  `).join('');
+}
+
+async function deleteFace(name) {
+  if (!confirm(`Xóa "${name}" khỏi hệ thống?`)) return;
+  const res  = await fetch('/api/delete', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({name})
+  });
+  const data = await res.json();
+  if (data.ok) {
+    toast(`Đã xóa ${name} (${data.deleted} ảnh)`, 'ok');
+    loadFaces();
+  }
+}
+
+// ── Toast ──────────────────────────────────
+let toastTimer;
+function toast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+}
+
+// Init
+loadFaces();
+</script>
+</body>
+</html>
